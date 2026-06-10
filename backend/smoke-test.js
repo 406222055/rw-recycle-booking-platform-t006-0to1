@@ -21,6 +21,18 @@ async function request(path, options = {}) {
   return body.data || body;
 }
 
+async function requestExpectFail(path, options = {}, expectedStatus = 400) {
+  const response = await fetch(`${baseUrl}${path}`, {
+    headers: { "Content-Type": "application/json" },
+    ...options
+  });
+  const body = await response.json();
+  if (response.status !== expectedStatus) {
+    throw new Error(`期望返回 ${expectedStatus}，实际返回 ${response.status}: ${body.message || ""}`);
+  }
+  return { status: response.status, body };
+}
+
 async function run() {
   await new Promise(resolve => server.listen(PORT, "127.0.0.1", resolve));
 
@@ -89,6 +101,76 @@ async function run() {
   if (fetchedVoucher.confirmedBy !== "测试师傅") {
     throw new Error("凭证查询失败");
   }
+
+  // === 负向测试 ===
+
+  // 场景1：缺少最终金额
+  const missingFinal = await requestExpectFail(`/api/appointments/${created.id}/voucher`, {
+    method: "PUT",
+    body: JSON.stringify({
+      items: [{ name: "旧笔记本", quantity: 1, unitPrice: 50 }],
+      confirmedBy: "测试师傅"
+    })
+  }, 400);
+  if (!missingFinal.body.details?.some(d => d.includes("最终成交金额不能为空"))) {
+    throw new Error("负向测试失败：缺少最终金额未正确返回错误");
+  }
+  console.log(`[负向] 缺少最终金额 ✓ → ${missingFinal.body.details?.join("；")}`);
+
+  // 场景2：缺少单价
+  const missingPrice = await requestExpectFail(`/api/appointments/${created.id}/voucher`, {
+    method: "PUT",
+    body: JSON.stringify({
+      items: [{ name: "旧笔记本", quantity: 1 }],
+      finalAmount: 50,
+      confirmedBy: "测试师傅"
+    })
+  }, 400);
+  if (!missingPrice.body.details?.some(d => d.includes("单价不能为空"))) {
+    throw new Error("负向测试失败：缺少单价未正确返回错误");
+  }
+  console.log(`[负向] 缺少单价 ✓ → ${missingPrice.body.details?.join("；")}`);
+
+  // 场景3：非 completed 预约录入凭证
+  const pendingAppointment = await request("/api/appointments", {
+    method: "POST",
+    body: JSON.stringify({
+      customerName: "负向测试",
+      phone: "13600004444",
+      address: "测试路 2 号",
+      category: "metal",
+      itemDescription: "废纸箱一批",
+      preferredDate: "2026-06-16",
+      preferredTime: "09:00-12:00"
+    })
+  });
+
+  const notCompleted = await requestExpectFail(`/api/appointments/${pendingAppointment.id}/voucher`, {
+    method: "PUT",
+    body: JSON.stringify({
+      items: [{ name: "废纸箱", quantity: 10, unitPrice: 2 }],
+      finalAmount: 20,
+      confirmedBy: "测试师傅"
+    })
+  }, 400);
+  if (!notCompleted.body.message?.includes("已完成的预约单才能录入回收凭证")) {
+    throw new Error("负向测试失败：非 completed 预约未正确阻止录入凭证");
+  }
+  console.log(`[负向] 非 completed 预约录入凭证 ✓ → ${notCompleted.body.message}`);
+
+  // 额外负向测试：单价为非数字、数量为空字符串、最终金额为 Infinity
+  const invalidValues = await requestExpectFail(`/api/appointments/${created.id}/voucher`, {
+    method: "PUT",
+    body: JSON.stringify({
+      items: [
+        { name: "旧笔记本", quantity: "", unitPrice: "abc" },
+        { name: "旧显示器", quantity: Infinity, unitPrice: -10 }
+      ],
+      finalAmount: NaN,
+      confirmedBy: "测试师傅"
+    })
+  }, 400);
+  console.log(`[负向] 非法数字值 ✓ → ${invalidValues.body.details?.join("；")}`);
 
   console.log(`smoke ok: ${created.id}`);
 }

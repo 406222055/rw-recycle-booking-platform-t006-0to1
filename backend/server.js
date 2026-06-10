@@ -118,20 +118,43 @@ function validateVoucher(payload) {
       if (!String(item.name || "").trim()) {
         errors.push(`第 ${idx + 1} 项物品名称不能为空`);
       }
-      const qty = Number(item.quantity);
-      if (!qty || qty <= 0) {
-        errors.push(`第 ${idx + 1} 项数量必须大于 0`);
+
+      const rawQty = item.quantity;
+      if (rawQty === null || rawQty === undefined || rawQty === "") {
+        errors.push(`第 ${idx + 1} 项数量不能为空`);
+      } else {
+        const qty = Number(rawQty);
+        if (!Number.isFinite(qty)) {
+          errors.push(`第 ${idx + 1} 项数量必须是有效数字`);
+        } else if (qty <= 0) {
+          errors.push(`第 ${idx + 1} 项数量必须大于 0`);
+        }
       }
-      const price = Number(item.unitPrice);
-      if (price === null || price === undefined || price < 0) {
-        errors.push(`第 ${idx + 1} 项单价不能小于 0`);
+
+      const rawPrice = item.unitPrice;
+      if (rawPrice === null || rawPrice === undefined || rawPrice === "") {
+        errors.push(`第 ${idx + 1} 项单价不能为空`);
+      } else {
+        const price = Number(rawPrice);
+        if (!Number.isFinite(price)) {
+          errors.push(`第 ${idx + 1} 项单价必须是有效数字`);
+        } else if (price < 0) {
+          errors.push(`第 ${idx + 1} 项单价不能小于 0`);
+        }
       }
     });
   }
 
-  const finalAmount = Number(payload.finalAmount);
-  if (finalAmount === null || finalAmount === undefined || finalAmount < 0) {
-    errors.push("最终成交金额不能小于 0");
+  const rawFinal = payload.finalAmount;
+  if (rawFinal === null || rawFinal === undefined || rawFinal === "") {
+    errors.push("最终成交金额不能为空");
+  } else {
+    const finalAmount = Number(rawFinal);
+    if (!Number.isFinite(finalAmount)) {
+      errors.push("最终成交金额必须是有效数字");
+    } else if (finalAmount < 0) {
+      errors.push("最终成交金额不能小于 0");
+    }
   }
 
   if (!String(payload.confirmedBy || "").trim()) {
