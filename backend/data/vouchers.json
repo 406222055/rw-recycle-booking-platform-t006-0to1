@@ -1,0 +1,30 @@
+{
+  "AP20260610003": {
+    "appointmentId": "AP20260610003",
+    "items": [
+      {
+        "name": "旧冰箱",
+        "quantity": 1,
+        "unitPrice": 80,
+        "subtotal": 80
+      },
+      {
+        "name": "旧洗衣机",
+        "quantity": 1,
+        "unitPrice": 60,
+        "subtotal": 60
+      },
+      {
+        "name": "旧电饭煲",
+        "quantity": 1,
+        "unitPrice": 25,
+        "subtotal": 25
+      }
+    ],
+    "finalAmount": 165,
+    "confirmedBy": "周师傅",
+    "confirmNote": "物品成色较好，客户配合搬运",
+    "confirmedAt": "2026-06-10T15:30:00.000Z",
+    "updatedAt": "2026-06-10T09:28:25.124Z"
+  }
+}
